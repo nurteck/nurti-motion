@@ -90,6 +90,16 @@ npx remotion studio
 
 Бесплатно для частных лиц и компаний до 3 человек. Для компании больше — нужна лицензия (remotion.pro); упомяни это пользователю.
 
+## Стекло и 3D (стиль myskal v6)
+
+```bash
+mkdir -p src/components/glass src/components/gold
+cp ~/.claude/skills/nurti-motion/assets/glass/* src/components/glass/
+cp ~/.claude/skills/nurti-motion/assets/gold/* src/components/gold/
+npm i three@0.181.0 @types/three@0.181.0
+```
+Шрифт: `import {loadFont} from '@remotion/google-fonts/Onest'; loadFont('normal', {weights: ['500','700','800'], subsets: ['cyrillic','cyrillic-ext','latin']})`. Рендер со сценами three.js: `--gl=angle`.
+
 ## Каркас для продуктовых/SaaS-роликов (saas-demo, MIT)
 
 `assets/vendor/saas-demo/scaffold/` — готовый проект Remotion с центральным тайминг-файлом и инструментами:

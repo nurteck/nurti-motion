@@ -18,7 +18,7 @@ git clone https://github.com/nurteck/nurti-motion ~/.claude/skills/nurti-motion
 - `references/script/` — сценарист: процесс, структуры, крючки, формат сценария, ИИ-штампы, психология, голос
 - `scripts/check_script.py` — автопроверка сценария
 - `references/` — справочники (грамматика ролика, планка качества, критик, 3D, звук, форматы, Remotion)
-- `assets/` — `motion.ts`, `KineticText.tsx`, каркас проекта
+- `assets/` — `motion.ts`, `KineticText.tsx`, `glass/` (CSS 3D-стекло, точная камера), `gold/` (золото three.js), каркас проекта
 - `scripts/audio/` — локальная генерация музыки и SFX, сведение в −14 LUFS
 - `scripts/qa/` — проверки: замершее время, громкость, контраст, текст, биты
 
