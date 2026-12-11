@@ -244,7 +244,7 @@ export const GoldStudio: React.FC<GoldProps & {style?: React.CSSProperties}> = (
  */
 export const dropOnPedestal = (
   t: number,
-  opt: {from?: number; floor?: number; g?: number; tilt0?: number; spinY?: number} = {},
+  opt: {from?: number; floor?: number; g?: number; tilt0?: number; spinY?: number; settle?: number} = {},
 ) => {
   const from = opt.from ?? 3.2, floor = opt.floor ?? -1.075, g = opt.g ?? 22, tilt0 = opt.tilt0 ?? 62, spinY = opt.spinY ?? 25;
   const R = RING.rIn + RING.t, hh = RING.h / 2;
@@ -259,6 +259,7 @@ export const dropOnPedestal = (
   const tilt = tilt0 * Math.exp(-tb * 1.9) * (1 + 0.08 * Math.sin(tb * 22) * Math.exp(-tb * 4)); // дребезг удара + затухание
   const prec = spinY * tHit + 360 * (0.9 * tb + 0.35 * tb * tb) * Math.exp(-Math.max(0, tb - 1.6) * 0.8); // прецессия ускоряется, потом гаснет
   const bounce = Math.max(0, Math.sin(Math.min(1, tb / 0.16) * Math.PI)) * 0.12 * Math.exp(-tb * 6);
-  const weight = Math.min(1, 1 - Math.exp(-tb * 1.8) * Math.cos(tb * 3.2)); // ~1.5 с до точного веса
+  const sr = opt.settle ?? 2.6; // скорость успокоения весов: 2.6 — ~1.5 с, 6 — ~0.8 с
+  const weight = 1 - Math.exp(-tb * sr) * (1 + tb * sr); // монотонно, без отката
   return {rot: [tilt, prec, 0] as [number, number, number], y: floor + lift(tilt) + bounce, weight: Math.max(0, weight), tHit, hit: true};
 };
