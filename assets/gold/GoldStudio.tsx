@@ -18,7 +18,9 @@ export type GoldProps = {
   shape: GoldShape;
   width?: number; // размер канваса, px
   height?: number;
-  rot?: [number, number, number]; // поворот объекта, градусы (можно считать от кадра снаружи)
+  // Поворот, градусы: [наклон X, поворот вокруг вертикали Y (поворотный стол), крен Z]. Порядок YXZ.
+  // Кольцо и монета в покое ЛЕЖАТ плашмя (ось вверх): [0, y, 0]. Стоят лицом к камере: [90, 0, 0].
+  rot?: [number, number, number];
   pos?: [number, number, number]; // позиция объекта в мире (единицы сцены, ~1 = размер объекта)
   spin?: number; // градусов в секунду вокруг Y (если rot не задан снаружи)
   color?: string; // цвет металла; ACES приглушает — подбирай по кадру
@@ -36,26 +38,24 @@ export type GoldProps = {
 };
 
 // ---------- геометрия ----------
+/** Размеры кольца (единицы сцены): внутренний радиус, толщина стенки, ширина шинки. */
+export const RING = {rIn: 0.78, t: 0.16, h: 0.34};
 const ringGeometry = () => {
   // Обручальное кольцо comfort-fit: профиль (скруглённый прямоугольник) вращается вокруг оси Y.
   const pts: THREE.Vector2[] = [];
-  const rIn = 0.78, t = 0.16, h = 0.34, n = 48;
+  const rIn = RING.rIn, t = RING.t, h = RING.h, n = 48;
   for (let i = 0; i <= n; i++) {
     const a = (i / n) * Math.PI * 2;
     const x = rIn + t / 2 + (t / 2) * Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), 0.55);
     const y = (h / 2) * Math.sign(Math.sin(a)) * Math.pow(Math.abs(Math.sin(a)), 0.55);
     pts.push(new THREE.Vector2(x, y));
   }
-  const g = new THREE.LatheGeometry(pts, 160);
-  g.rotateX(Math.PI / 2); // кольцо стоит «лицом» к камере
-  return g;
+  return new THREE.LatheGeometry(pts, 160); // ось вверх = лежит плашмя
 };
 const geometryFor = (shape: GoldShape): THREE.BufferGeometry => {
   if (shape === 'ring') return ringGeometry();
   if (shape === 'coin') {
-    const g = new THREE.CylinderGeometry(1, 1, 0.16, 128, 1);
-    g.rotateX(Math.PI / 2);
-    return g;
+    return new THREE.CylinderGeometry(1, 1, 0.16, 128, 1);
   }
   if (shape === 'bar') {
     const g = new THREE.BoxGeometry(1.6, 0.5, 0.8, 8, 8, 8);
@@ -73,6 +73,8 @@ const getShared = (kind: 'light' | 'dark' = 'dark') => {
     renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true, preserveDrawingBuffer: true});
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   }
   if (envs[kind]) return {renderer, env: envs[kind]!};
   // Студия: тёмная комната + яркие софтбоксы. Отражения софтбоксов и делают золото объёмным.
@@ -126,7 +128,7 @@ export const GoldStudio: React.FC<GoldProps & {style?: React.CSSProperties}> = (
   rot,
   pos = [0, 0, 0],
   spin = 40,
-  color = '#f0c36a',
+  color = '#f0b45e', // тёплое «ювелирное» золото; ACES и HDRI сдвигают тон — сверяй по кадру
   roughness = 0.24,
   exposure = 1.05,
   background = null,
@@ -160,28 +162,53 @@ export const GoldStudio: React.FC<GoldProps & {style?: React.CSSProperties}> = (
     s.environment = envTex;
     const mat = new THREE.MeshPhysicalMaterial({color, metalness: 1, roughness, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: envIntensity});
     const obj = new THREE.Mesh(geometryFor(shape), mat);
+    obj.castShadow = true;
+    obj.rotation.order = 'YXZ'; // поворотный стол поверх наклона
     s.add(obj);
     let ped: THREE.Group | null = null;
     if (pedestal) {
       ped = new THREE.Group();
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.35, 128), new THREE.MeshPhysicalMaterial({color: '#2a2622', metalness: 0.6, roughness: 0.35}));
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.35, 128), new THREE.MeshPhysicalMaterial({color: '#151311', metalness: 0.2, roughness: 0.42, envMapIntensity: 0.05}));
+      top.receiveShadow = true;
       const rim = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.05, 16, 160), new THREE.MeshPhysicalMaterial({color: '#c9874a', metalness: 1, roughness: 0.25}));
       rim.rotation.x = Math.PI / 2;
       rim.position.y = 0.17;
       ped.add(top, rim);
       ped.position.y = -1.25;
       s.add(ped);
-      const key = new THREE.SpotLight('#ffe0b8', 40, 20, deg(28), 0.6);
-      key.position.set(0, 6, 3);
+      // Рисующий тёплый свет сверху + контактная тень: без неё предмет «висит» над подиумом.
+      const key = new THREE.SpotLight('#ffc98a', 28, 20, deg(20), 0.75, 1.2);
+      key.position.set(0.6, 6.5, 1.5);
+      key.castShadow = true;
+      key.shadow.mapSize.set(2048, 2048);
+      key.shadow.radius = 6;
+      key.shadow.bias = -0.0004;
       s.add(key);
+      // Тёплый контровой обвод по краю подиума
+      const rimL = new THREE.PointLight('#ff9a4a', 12, 8);
+      rimL.position.set(0, -1.35, -3.0); // ниже верхней грани: светит только обод, не столешницу
+      s.add(rimL);
     }
     return {s, obj, mat};
   }, [shape, color, roughness, pedestal, env, envIntensity]);
 
   useLayoutEffect(() => {
     if (hdri && !hdrTex) return; // ждём HDRI, кадр не отдаём
-    if (hdrTex) scene.s.environment = hdrTex;
-    scene.s.environmentRotation.set(0, deg(hdriRotation), 0);
+    // Окружение назначаем КАЖДОМУ материалу: в three r163+ material.envMapIntensity не действует
+    // на scene.environment — без этого подиум отражает студию на полную и белеет.
+    const envNow = hdrTex ?? getShared(env).env;
+    scene.s.environment = null;
+    scene.s.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m && 'envMap' in m && m.envMap !== envNow) {
+        m.envMap = envNow;
+        m.needsUpdate = true;
+      }
+    });
+    scene.s.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m && 'envMapRotation' in m) m.envMapRotation.set(0, deg(hdriRotation), 0);
+    });
     const {renderer} = getShared(env);
     renderer.setPixelRatio(window.devicePixelRatio || 1);
     renderer.setSize(width, height, false);
@@ -192,7 +219,7 @@ export const GoldStudio: React.FC<GoldProps & {style?: React.CSSProperties}> = (
     cam.position.set(cp[0], cp[1], cp[2]);
     const lk = camera.look ?? [0, 0, 0];
     cam.lookAt(lk[0], lk[1], lk[2]);
-    const r = rot ?? [12, (frame / fps) * spin, 0];
+    const r = rot ?? (shape === 'ring' || shape === 'coin' ? [75, (frame / fps) * spin, 0] : [12, (frame / fps) * spin, 0]);
     scene.obj.rotation.set(deg(r[0]), deg(r[1]), deg(r[2]));
     scene.obj.position.set(pos[0], pos[1], pos[2]);
     renderer.render(scene.s, cam);
@@ -209,20 +236,29 @@ export const GoldStudio: React.FC<GoldProps & {style?: React.CSSProperties}> = (
 };
 
 /**
- * Физика падения на подиум для финала (кольцо падает и раскачивается, как монета).
- * t — секунды от начала падения. Возвращает y (единицы сцены), наклон и долю «веса» 0..1 для счётчика.
+ * Физика для финала «кольцо падает на подиум» (как монета Эйлера): падение с кувырком, удар,
+ * затухающее раскачивание с ускоряющейся прецессией, кольцо ложится плашмя. Вес «доезжает» снизу.
+ * t — секунды от начала падения. Возвращает rot ([X, Y, Z] для GoldStudio, порядок YXZ), y центра кольца,
+ * weight 0..1 для счётчика и момент удара tHit (на него — звук удара).
+ * floor — высота верхней грани подиума (для pedestal по умолчанию -1.075).
  */
-export const dropOnPedestal = (t: number, opt: {from?: number; floor?: number; g?: number; bounce?: number} = {}) => {
-  const from = opt.from ?? 4, floor = opt.floor ?? -0.35, g = opt.g ?? 30, e = opt.bounce ?? 0.28;
-  const tHit = Math.sqrt((2 * (from - floor)) / g);
-  if (t < tHit) return {y: from - 0.5 * g * t * t, tilt: 0, wobble: 0, weight: 0, hit: false};
-  const v0 = g * tHit * e;
+export const dropOnPedestal = (
+  t: number,
+  opt: {from?: number; floor?: number; g?: number; tilt0?: number; spinY?: number} = {},
+) => {
+  const from = opt.from ?? 3.2, floor = opt.floor ?? -1.075, g = opt.g ?? 22, tilt0 = opt.tilt0 ?? 62, spinY = opt.spinY ?? 25;
+  const R = RING.rIn + RING.t, hh = RING.h / 2;
+  const lift = (tiltDeg: number) => R * Math.sin(deg(tiltDeg)) + hh * Math.cos(deg(tiltDeg)); // высота центра над полом
+  const tHit = Math.sqrt((2 * (from - floor - lift(tilt0))) / g);
+  if (t < tHit) {
+    const k = t / tHit;
+    const tilt = tilt0 + (1 - k) * 140; // кувырок в воздухе, к удару — ровно tilt0
+    return {rot: [tilt, spinY * t, 0] as [number, number, number], y: from - 0.5 * g * t * t, weight: 0, tHit, hit: false};
+  }
   const tb = t - tHit;
-  const tUp = (2 * v0) / g;
-  const y = tb < tUp ? floor + v0 * tb - 0.5 * g * tb * tb : floor;
-  // раскачивание «монеты» на ребре: затухающий синус с растущей частотой
-  const wobble = Math.exp(-tb * 1.6) * Math.sin(tb * (9 + tb * 6)) * 38;
-  // вес «доезжает» с перелётами, как реальные весы
-  const weight = 1 - Math.exp(-tb * 3.2) * Math.cos(tb * 7);
-  return {y, tilt: wobble, wobble, weight: Math.min(1.02, Math.max(0, weight)), hit: true, tHit};
+  const tilt = tilt0 * Math.exp(-tb * 1.9) * (1 + 0.08 * Math.sin(tb * 22) * Math.exp(-tb * 4)); // дребезг удара + затухание
+  const prec = spinY * tHit + 360 * (0.9 * tb + 0.35 * tb * tb) * Math.exp(-Math.max(0, tb - 1.6) * 0.8); // прецессия ускоряется, потом гаснет
+  const bounce = Math.max(0, Math.sin(Math.min(1, tb / 0.16) * Math.PI)) * 0.12 * Math.exp(-tb * 6);
+  const weight = Math.min(1, 1 - Math.exp(-tb * 1.8) * Math.cos(tb * 3.2)); // ~1.5 с до точного веса
+  return {rot: [tilt, prec, 0] as [number, number, number], y: floor + lift(tilt) + bounce, weight: Math.max(0, weight), tHit, hit: true};
 };

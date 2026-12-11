@@ -1,8 +1,9 @@
 // Пример (проверен рендером): стеклянная плита + капля, попадающая в кнопку через project(), заголовок blur, финал с кольцом.
+// Финалу нужен public/hdri/studio_small_09_2k.hdr (из Documents/nurti-assets/hdri, CC0 Poly Haven).
 // Положить как src/Root.tsx в пустой проект (или взять сцены). Красный круг и синяя точка — отладка попадания, удалить.
 import React from "react";
 import { loadFont } from "@remotion/google-fonts/Onest";
-import { AbsoluteFill, Composition, interpolate, useCurrentFrame, Easing } from "remotion";
+import { AbsoluteFill, Composition, interpolate, useCurrentFrame, Easing, staticFile } from "remotion";
 import { Stage3D, Node3D, GlassPlate, TileField } from "./components/glass/Glass";
 import { project, Pose } from "./components/glass/space3d";
 import { GoldStudio, dropOnPedestal } from "./components/gold/GoldStudio";
@@ -51,7 +52,7 @@ const Finale: React.FC = () => {
   const d = dropOnPedestal(f / 30);
   return (
     <AbsoluteFill style={{ background: "radial-gradient(90% 60% at 50% 45%, #3a2c20, #0d0b09)", fontFamily }}>
-      <GoldStudio shape="ring" width={1080} height={1300} pedestal background={null} rot={[90 - d.tilt * 0.4, 20 + f * 0.6, d.wobble]} pos={[0, d.y, 0]} camera={{ fov: 32, pos: [0, 1.6, 9], look: [0, -0.6, 0] }} style={{ position: "absolute", top: 300 }} />
+      <GoldStudio shape="ring" width={1080} height={1300} pedestal background={null} rot={d.rot} pos={[0, d.y, 0]} camera={{ fov: 22, pos: [0, 0.35, 11], look: [0, -0.7, 0] }} hdri={staticFile("hdri/studio_small_09_2k.hdr")} hdriRotation={f * 1.5} style={{ position: "absolute", top: 300 }} />
       <div style={{ position: "absolute", bottom: 330, left: 90, color: "#fff", fontSize: 96, fontWeight: 800 }}>{(3.42 * d.weight).toFixed(3).replace(".", ",")} г</div>
     </AbsoluteFill>
   );
