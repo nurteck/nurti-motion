@@ -67,6 +67,19 @@ npx remotion render <Id> out/<имя>.mp4 --codec=h264 --crf=18 --pixel-format=y
 npx remotion render <Id> out/<имя>.mov --codec=prores --prores-profile=4444 --pixel-format=yuva444p10le
 ```
 
+## Папка релиза (сдача по умолчанию)
+
+`C:/Users/User/Documents/nurti-videos/<бренд>/<ролик-ГГГГ-ММ-ДД>/`:
+```
+<ролик>_9x16.mp4  <ролик>_4x5.mp4  <ролик>_16x9.mp4   # финал, 30 fps, H.264 + AAC
+music-only/       # те же версии без голоса (для площадок и правок)
+cover_9x16.png …  # обложка каждого формата (ключевой кадр)
+script.md         # сценарий + текст на экране + текст для подписи поста
+report.md         # проверки: ffprobe, LUFS, frozen-time, контраст, что допущение, что непроверено, лицензии музыки/SFX/HDRI
+project/          # исходник Remotion без node_modules и out/ (для правок)
+```
+Версия «без голоса» нужна, только если в ролике есть голос. Исходник копировать без `node_modules`. После сдачи — строка в `learnings.md` бренда.
+
 ## Проверка готового файла
 
 ```bash
