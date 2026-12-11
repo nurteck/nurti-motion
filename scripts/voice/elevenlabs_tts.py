@@ -44,6 +44,7 @@ def req(path, body=None, accept="application/json"):
 def main():
     try:
         sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
     except Exception:
         pass
     ap = argparse.ArgumentParser()
