@@ -8,8 +8,9 @@
 // Рендер: --gl=angle (или swangle без GPU). Нужны пакеты: three, @types/three (одной версии).
 
 import React, {useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {continueRender, delayRender, useCurrentFrame, useVideoConfig} from 'remotion';
+import {cancelRender, continueRender, delayRender, useCurrentFrame, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
+import {HDRLoader} from 'three/examples/jsm/loaders/HDRLoader.js';
 
 export type GoldShape = 'drop' | 'ring' | 'coin' | 'bar';
 
@@ -25,7 +26,12 @@ export type GoldProps = {
   exposure?: number;
   background?: string | null; // null — прозрачный (для спрайтов)
   pedestal?: boolean; // тёмный подиум с медным ободом (финал)
-  env?: 'light' | 'dark'; // окружение: light — светлая тёплая студия (золото в светлых сценах), dark — тёмная студия с софтбоксами (финал)
+  env?: 'light' | 'dark';
+  // Фотореализм: HDRI-окружение (.hdr, equirect) из public/, например staticFile('hdri/studio_small_09_2k.hdr').
+  // CC0-карты: polyhaven.com/hdris (скачивать только с согласия пользователя). Если задано — заменяет студию env.
+  hdri?: string;
+  hdriRotation?: number; // поворот окружения вокруг Y, градусы — двигает блики по металлу
+  envIntensity?: number; // сила отражений (по умолчанию 1.25) // окружение: light — светлая тёплая студия (золото в светлых сценах), dark — тёмная студия с софтбоксами (финал)
   camera?: {fov?: number; pos?: [number, number, number]; look?: [number, number, number]};
 };
 
@@ -92,6 +98,24 @@ const getShared = (kind: 'light' | 'dark' = 'dark') => {
   return {renderer, env};
 };
 
+const hdriCache = new Map<string, Promise<THREE.Texture>>();
+const loadHdri = (url: string) => {
+  if (!hdriCache.has(url)) {
+    hdriCache.set(
+      url,
+      new HDRLoader().loadAsync(url).then((tex) => {
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        const pm = new THREE.PMREMGenerator(getShared().renderer);
+        const env = pm.fromEquirectangular(tex).texture; // один раз на файл
+        pm.dispose();
+        tex.dispose();
+        return env;
+      }),
+    );
+  }
+  return hdriCache.get(url)!;
+};
+
 const deg = (d: number) => (d * Math.PI) / 180;
 
 /** Живой 3D-кадр с золотым объектом. Всё от кадра → детерминированно. */
@@ -108,6 +132,9 @@ export const GoldStudio: React.FC<GoldProps & {style?: React.CSSProperties}> = (
   background = null,
   pedestal = false,
   env = 'dark',
+  hdri,
+  hdriRotation = 0,
+  envIntensity = 1.25,
   camera = {},
   style,
 }) => {
@@ -115,12 +142,23 @@ export const GoldStudio: React.FC<GoldProps & {style?: React.CSSProperties}> = (
   const {fps} = useVideoConfig();
   const ref = useRef<HTMLCanvasElement>(null);
   const [handle] = useState(() => delayRender('gold'));
+  const [hdrTex, setHdrTex] = useState<THREE.Texture | null>(null);
+  useLayoutEffect(() => {
+    if (!hdri) return;
+    const h = delayRender('hdri ' + hdri);
+    loadHdri(hdri)
+      .then((t) => {
+        setHdrTex(t);
+        continueRender(h);
+      })
+      .catch((e) => cancelRender(e));
+  }, [hdri]);
 
   const scene = useMemo(() => {
     const {env: envTex} = getShared(env);
     const s = new THREE.Scene();
     s.environment = envTex;
-    const mat = new THREE.MeshPhysicalMaterial({color, metalness: 1, roughness, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 1.25});
+    const mat = new THREE.MeshPhysicalMaterial({color, metalness: 1, roughness, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: envIntensity});
     const obj = new THREE.Mesh(geometryFor(shape), mat);
     s.add(obj);
     let ped: THREE.Group | null = null;
@@ -138,9 +176,12 @@ export const GoldStudio: React.FC<GoldProps & {style?: React.CSSProperties}> = (
       s.add(key);
     }
     return {s, obj, mat};
-  }, [shape, color, roughness, pedestal, env]);
+  }, [shape, color, roughness, pedestal, env, envIntensity]);
 
   useLayoutEffect(() => {
+    if (hdri && !hdrTex) return; // ждём HDRI, кадр не отдаём
+    if (hdrTex) scene.s.environment = hdrTex;
+    scene.s.environmentRotation.set(0, deg(hdriRotation), 0);
     const {renderer} = getShared(env);
     renderer.setPixelRatio(window.devicePixelRatio || 1);
     renderer.setSize(width, height, false);
