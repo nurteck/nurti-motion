@@ -18,7 +18,8 @@ sound.json (время в секундах от начала ролика):
     {"at": 5.4,  "name": "whoosh", "gain": -10, "dur": 0.6, "seed": 3},
     {"at": 9.0,  "name": "public/audio/click.wav", "gain": -6}   # свой файл
   ],
-  "voiceFile": "public/audio/voice.wav"        # опционально: музыка приглушается под голос
+  "voiceFile": "public/audio/voice.wav",       # опционально: музыка приглушается под голос
+  "musicDuck": [{"start": 8.7, "end": 9.6, "db": -6}]  # опционально: провалы музыки на моменты (ramp 0.12 с)
 }
 Пути считаются от папки, где лежит sound.json. Итог нормализуется примерно к -14 LUFS (через ffmpeg loudnorm, если он есть).
 """
@@ -79,6 +80,16 @@ def main():
         mus = np.zeros((n, 2), np.float32)
     mus = np.pad(mus, ((0, max(0, n - len(mus))), (0, 0)))
     mus *= db(plan.get("musicGainDb", 0))
+
+    # провалы музыки на моменты (отказ, вдох перед развязкой): плавные рампы 0.12 с
+    for d in plan.get("musicDuck", []):
+        g = np.ones(n, np.float32)
+        s0, s1, r = secs(d["start"]), secs(d["end"]), secs(d.get("ramp", 0.12))
+        g[s0:s1] = db(d.get("db", -6))
+        if r > 0:
+            g[max(0, s0 - r):s0] = np.linspace(1, db(d.get("db", -6)), min(r, s0))
+            g[s1:s1 + r] = np.linspace(db(d.get("db", -6)), 1, len(g[s1:s1 + r]))
+        mus *= g[:, None]
 
     # голос: приглушаем музыку под ним
     voice = None
