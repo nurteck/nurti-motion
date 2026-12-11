@@ -14,7 +14,7 @@
 | Контраст текста | ≥ 4.5:1 для подписей, ≥ 3:1 для крупного (WCAG AA) — на **каждом** фоне, где текст оказывается | `python scripts/qa/check-contrast.py --image still.png --text x,y --ground x,y [--large]` |
 | Цвета бренда | Сэмплированы с логотипа/сайта, не «на глаз» | пипетка по файлу бренда |
 | Детерминизм | Два рендера одного кадра идентичны: никаких `Math.random`, `Date.now`, CSS-анимаций | `random(seed)` из remotion |
-| Текст | Совпадает со сценарием до буквы; нет лапок/запрещённых оборотов | `node scripts/qa/check-copy.mjs src` + `check_script.py` из nurti-script |
+| Текст | Совпадает со сценарием до буквы; нет лапок/запрещённых оборотов | `node scripts/qa/check-copy.mjs src` + `python scripts/check_script.py script.md` |
 | Склейки на музыку | Ключевые склейки на сильных/слабых долях по `beats.json`; 10–13 склеек в минуту для музыкальных роликов | `python scripts/qa/detect-beats.py music.wav > beats.json` |
 | Звуки на события | Каждый SFX попадает в своё событие (лид-ин учтён) | `python scripts/qa/check-sfx.py`, `align-internal-events.py` |
 | Формат | Разрешение, fps, кодек, длительность, аудио AAC 48 кГц | `ffprobe` |
