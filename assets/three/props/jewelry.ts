@@ -3,8 +3,8 @@
 
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import {ringGeometry} from '../gold/GoldStudio';
-import {canvasTexture} from './Scene3D';
+import {ringGeometry} from '../../gold/GoldStudio';
+import {canvasTexture} from '../Scene3D';
 
 const FONT = 'Onest, Arial, sans-serif';
 
