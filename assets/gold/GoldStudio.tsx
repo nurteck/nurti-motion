@@ -40,7 +40,7 @@ export type GoldProps = {
 // ---------- геометрия ----------
 /** Размеры кольца (единицы сцены): внутренний радиус, толщина стенки, ширина шинки. */
 export const RING = {rIn: 0.78, t: 0.16, h: 0.34};
-const ringGeometry = () => {
+export const ringGeometry = () => {
   // Обручальное кольцо comfort-fit: профиль (скруглённый прямоугольник) вращается вокруг оси Y.
   const pts: THREE.Vector2[] = [];
   const rIn = RING.rIn, t = RING.t, h = RING.h, n = 48;
@@ -67,7 +67,7 @@ const geometryFor = (shape: GoldShape): THREE.BufferGeometry => {
 // ---------- общий рендерер и окружение (один на модуль) ----------
 let renderer: THREE.WebGLRenderer | null = null;
 const envs: Partial<Record<'light' | 'dark', THREE.Texture>> = {};
-const getShared = (kind: 'light' | 'dark' = 'dark') => {
+export const getShared = (kind: 'light' | 'dark' = 'dark') => {
   if (!renderer) {
     const canvas = document.createElement('canvas');
     renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true, preserveDrawingBuffer: true});
@@ -101,7 +101,7 @@ const getShared = (kind: 'light' | 'dark' = 'dark') => {
 };
 
 const hdriCache = new Map<string, Promise<THREE.Texture>>();
-const loadHdri = (url: string) => {
+export const loadHdri = (url: string) => {
   if (!hdriCache.has(url)) {
     hdriCache.set(
       url,
